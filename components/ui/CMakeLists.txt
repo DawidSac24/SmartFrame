@@ -1,3 +1,16 @@
-idf_component_register(SRCS "ui_cmd.c" "ui_task.c" "screen_scheduler.c"
-                       INCLUDE_DIRS "include" 
-                       REQUIRES memory collections esp_timer gfx api_spotify console)
+idf_component_register(
+    SRCS
+        "ui_api.cpp"
+        "ui.cpp"
+        "ui_task.cpp"
+
+    INCLUDE_DIRS
+        "include"
+
+    PRIV_INCLUDE_DIRS
+        "private"
+
+    PRIV_REQUIRES
+        gfx
+        esp_timer
+)

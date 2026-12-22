@@ -1,3 +1,6 @@
+# UI migration: keep legacy views as porting references only.
+idf_component_register()
+#[[
 idf_component_register(
     SRCS 
        
@@ -25,3 +28,4 @@ idf_component_register(
         "lodepng"
         "web_server"
 )
+]]

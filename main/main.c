@@ -11,9 +11,8 @@
 #include "esp_log.h"
 #include "esp_sntp.h"
 
-#include "screens_init.h"
-#include "ui_task.h"
-#include "ui_cmd.h"
+#include "ui.h"
+#include "views.h"
 #include "wifi.h"
 #include "storage.h"
 #include "web_server.h"
@@ -40,11 +39,10 @@ void app_main(void)
   esp_err_t ret = storage_init();
   ESP_ERROR_CHECK(ret);
 
-  ui_task_init(4096, PRIO_MATRIX_RENDER);
-  ui_cmd_set_factory(screens_create_by_name);
-  screens_init_defaults();
-  struct screen *sp_scr = screens_create_by_name("spotify", 15000);
-  ui_task_set_spotify_screen(sp_scr);
+  setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);
+  tzset();
+  ESP_ERROR_CHECK(app_register_views());
+  ESP_ERROR_CHECK(ui_init(4096, PRIO_MATRIX_RENDER));
 
   cli_init();
   wifi_init();
@@ -59,9 +57,6 @@ void app_main(void)
   esp_sntp_setoperatingmode(SNTP_OPMODE_POLL);
   esp_sntp_setservername(0, "pool.ntp.org");
   esp_sntp_init();
-
-  setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);
-  tzset();
 
   weather_init(LATITUDE, LONGITUDE, 6144, PRIO_WEATHER_API);
   spotify_init(8192, PRIO_SPOTIFY_API);

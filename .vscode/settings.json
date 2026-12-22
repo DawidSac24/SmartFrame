@@ -23,7 +23,7 @@
     "board/esp32s3-builtin.cfg"
   ],
   "idf.portWin": "COM8",
-  "idf.currentSetup": "/home/dawid/.espressif/v6.1/esp-idf",
+  "idf.currentSetup": "/home/dawid/esp/esp-idf-v6.1",
   "idf.customExtraVars": {
     "IDF_TARGET": "esp32s3"
   },
@@ -34,7 +34,8 @@
     "--header-insertion=never",
     "--background-index"
   ],
-  "idf.monitorPort": "COM8",
+  "idf.port": "/dev/ttyACM0",
+  "idf.monitorPort": "/dev/ttyACM0",
   "idf.flashType": "JTAG",
   "editor.formatOnPaste": false,
   "editor.defaultFormatter": "espressif.esp-idf-extension",

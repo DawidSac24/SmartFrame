@@ -2,7 +2,7 @@
 
 #include "root.h"
 #include "spotify.h"
-#include "api_screens.h"
+// #include "api_screens.h"
 
 #include "esp_https_server.h"
 #include "esp_log.h"
@@ -36,7 +36,8 @@ static httpd_handle_t run_web_server(void)
     {
         register_root_uri_handler(server);
         register_spotify_uri_handler(server);
-        register_screens_api_uri_handler(server);
+        // UI migration: restore after porting GET and POST to ui.h.
+        // register_screens_api_uri_handler(server);
 
         // 2. ADD THIS LINE to actually link the URL to the web server
         register_upload_api_uri_handler(server);
