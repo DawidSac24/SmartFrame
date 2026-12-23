@@ -5,6 +5,7 @@
 static struct weather_dto s_weather_data;
 static SemaphoreHandle_t s_weather_mutex = NULL;
 
+static uint32_t icon_version;
 static bool s_override_active = false;
 static struct weather_dto s_override_dto;
 
@@ -48,6 +49,8 @@ esp_err_t wea_state_set(const struct weather_dto *new_data)
     if (xSemaphoreTake(s_weather_mutex, portMAX_DELAY))
     {
         memcpy(&s_weather_data, new_data, sizeof(struct weather_dto));
+        if (new_data->icon_state == WEA_ICON_NEW_FILE && !new_data->icon_version)
+            s_weather_data.icon_version = ++icon_version;
         s_weather_data.is_valid = true;
         time(&s_weather_data.last_fetched);
         xSemaphoreGive(s_weather_mutex);
@@ -58,9 +61,12 @@ esp_err_t wea_state_set(const struct weather_dto *new_data)
 
 void weather_set_override(const struct weather_dto *forced_dto)
 {
+    if (!s_weather_mutex || !xSemaphoreTake(s_weather_mutex, portMAX_DELAY))
+        return;
     if (forced_dto)
     {
         memcpy(&s_override_dto, forced_dto, sizeof(struct weather_dto));
+        s_override_dto.icon_version = ++icon_version;
         s_override_dto.is_valid = true;
         s_override_active = true;
     }
@@ -68,6 +74,7 @@ void weather_set_override(const struct weather_dto *forced_dto)
     {
         s_override_active = false;
     }
+    xSemaphoreGive(s_weather_mutex);
 }
 
 void weather_set_icon_state(enum wea_icon_state state)

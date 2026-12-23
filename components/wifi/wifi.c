@@ -55,6 +55,9 @@ void wifi_init(void)
 
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
+    // Favor reliable reception on busy 2.4 GHz channels over peak throughput.
+    ESP_ERROR_CHECK(esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW20));
+    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
     ESP_ERROR_CHECK(esp_wifi_start());
 
     int8_t power = 78; // 78 corresponds to roughly 19.5dBm
@@ -88,8 +91,10 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
     }
     else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED)
     {
-        ESP_LOGW(TAG, "Wi-Fi disconnected. Retrying connection...");
         xEventGroupClearBits(wifi_event_group, WIFI_CONNECTED_BIT);
+        const wifi_event_sta_disconnected_t *event = event_data;
+        ESP_LOGW(TAG, "Disconnected: reason=%u RSSI=%d dBm. Reconnecting...",
+                 event->reason, event->rssi);
         esp_wifi_connect();
     }
     else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP)
@@ -97,7 +102,7 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
         ip_event_got_ip_t *event = (ip_event_got_ip_t *)event_data;
         ESP_LOGI(TAG, "Got IP Address: " IPSTR, IP2STR(&event->ip_info.ip));
 
-        ESP_LOGI(TAG, "Web Server ready! Access at https://%s.local/ (or https://" IPSTR "/)", HOSTNAME, IP2STR(&event->ip_info.ip));
+        ESP_LOGI(TAG, "Station IP ready. HTTPS address: https://%s.local/ (or https://" IPSTR "/)", HOSTNAME, IP2STR(&event->ip_info.ip));
 
         xEventGroupSetBits(wifi_event_group, WIFI_CONNECTED_BIT);
     }

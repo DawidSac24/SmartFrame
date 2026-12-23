@@ -4,6 +4,7 @@
 #include "esp_log.h"
 
 void register_system_cmds();
+void register_ui_cmd(void);
 esp_err_t cmd_restart(int argc, char **argv);
 
 void cli_init(void)
@@ -19,6 +20,7 @@ void cli_init(void)
     ESP_ERROR_CHECK(esp_console_start_repl(repl));
     ESP_LOGI("CLI", "Terminal Engine Started on Native USB!");
     register_system_cmds();
+    register_ui_cmd();
 }
 
 void register_system_cmds()

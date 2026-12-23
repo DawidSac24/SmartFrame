@@ -1,44 +1,25 @@
 # SmartFrame UI rewrite
 
-**Next milestone — verify the round Clock on the panel, then add Weather to exercise rotation.** The firmware builds with Clock enabled. Hardware verification is pending.
+## Adding the next view
 
-## 1. Follow a frame
+1. Create a component with a public view header and a .cpp file. Use `components/clock/` as a small example. Set `REQUIRES ui` and `PRIV_REQUIRES gfx`.
+2. Derive from `ui::view`. Return a unique static ID from `name()`. Implement `draw(elapsed_ms)`. The UI clears and presents the frame. Use a fixed simulation step for Game of Life and elapsed time for moving particles.
+3. For selectable themes, pass a static, nonempty array of literal `std::string_view` names to the base constructor. Read `active_theme()` when drawing. Weather shows this pattern. The default view has a single theme named `default`.
+4. Add the dependency in `main/CMakeLists.txt` and a static instance in `main/views.cpp`. Call `ui::register_view(instance, 5000)` before UI startup. Optionally call `ui_enable_view("id")` for boot rotation. The web library lists registered views automatically.
+5. Keep drawing on the UI task. The C control functions wait for that task to process requests, so use them from external callers only after startup. View callbacks should return promptly.
 
-- [x] `main/views.cpp` registers one static Clock for 5000 ms and enables it before `main/main.c` starts the task. The scheduler instance lives in `components/ui/ui.cpp`.
-- [x] `components/ui/ui_task.cpp` measures monotonic elapsed milliseconds, advances the scheduler, clears the HUB75 back buffer, draws, presents and yields.
-- [x] `components/ui/private/scheduler.tpp` times each active slot. Priority and a single active view pause rotation. Zero duration means manual advance. Manual next and removal of the current view reset its timer. A long frame advances once so the new view gets its full duration.
-- [x] `components/clock/clock_view.cpp` reads local wall time independently of frame timing. Fixed tick marks live in flash. Hands draw directly through gfx. The clock uses no decoded image storage.
-- [ ] Verify the panel shows `--:--` before time sync, then local time with a red second hand. Check midnight, time zone and stack headroom.
-- [ ] Port remaining themes from `components/screens/clock_themes.c` when needed. Preserve default, default_small, date_center, date_left, split, round, round_num, square and square_num. Keep round as the startup theme.
+## Controls
 
-## 2. Migration boundaries
-
-Legacy `components/screens/CMakeLists.txt` excludes old sources. UI CLI commands and the web screen route are offline. Keep runtime commands on the UI task once other clients are connected. The current direct wrappers are for startup.
-
-## 3. Rotate Clock and Weather
-
-- [ ] Use the two existing arrays in `components/ui/private/scheduler.hpp`. Verify timed rotation with both views enabled. Register once, reject duplicate IDs and overflow, and enable separately. Keep registered slots stable for the firmware lifetime.
-- [ ] Append an index on enable. Ignore repeat enables. On disable, shift later indices left and adjust the cursor so the next view is never skipped. Handle empty rotation and removing the active view. Call enter and leave once per actual change.
-- [ ] Add `components/api_weather/weather_view.cpp` and `include/weather_view.hpp`. Update the component build and register in `main/views.cpp`. Port the two Weather themes. Read a synchronized snapshot and handle startup before the first forecast.
-- [ ] Verify 5 seconds each, next, disable, re-enable at the tail and an empty carousel.
-
-## 4. Restore controls
-
-- [ ] Implement remaining declarations from `components/ui/include/ui.h` in `ui_api.cpp` and add a snapshot API. Replace direct runtime calls with queued commands. Only the UI task changes the scheduler after startup.
-- [ ] Use a bounded FreeRTOS queue of copied commands. Resolve stable IDs or copy strings before request buffers expire. Handle queue-full errors. Validate a whole web update before applying it.
-- [ ] Port the old CLI commands to the API. Restore GET and POST in `components/web_server/api_screens.c`. List themes from views, use synchronized snapshots, preserve JSON fields and remove the old eight-screen limit.
-- [ ] Restore `api_screens.c`, `ui` and `cjson` in the web build and uncomment the include and handler in `web_server.c`. Test saving and reloading settings in the browser.
-
-## 5. Add images and priority
-
-- [ ] Instantiate one `ui::panel_cache` in `main/views.cpp` when adding the first decoded image. The header-only helper is ready in `components/ui/include/image_cache.hpp`.
-- [ ] Port Spotify into `components/api_spotify/`. Keep its 10-second availability grace period in the feature. Use a separate priority index so playback can interrupt and resume the carousel. Verify exclusive mode and disabling during playback.
-- [ ] Port Custom Image into `components/custom_image/`. Keep ID `custom_img` and start disabled. Bound PNG decode memory, preserve cropping and alpha handling, and test an upload during playback. Measure temporary decode allocations.
-- [ ] Port Game of Life when ready. Two 64×64 bitmaps take 1 KiB. Remove legacy sources after checking all callers.
+- `ui add custom_img`, `ui remove weather`, `ui next`
+- `ui set weather theme compact`, `ui set spotify theme spinning_disk`
+- `ui set spotify exclusive off`, `ui set clock duration 10` (seconds)
+- Web settings use GET and POST `/api/screens`. Full saves apply the submitted order. Settings live in RAM. The C API uses milliseconds.
+- Default rotation includes Clock and Weather. Spotify takes priority when a cover is available, with a ten-second grace period. Disabling exclusive mode puts available Spotify artwork in the rotation. Custom Image starts disabled.
+- The browser crops to 64×64. Direct PNG uploads accept up to 64 KiB, at least 64 pixels on each side and at most 16,384 total pixels. The view center crops to the panel.
 
 ## How one image buffer serves every view
 
-Clock, Weather and simple animations draw through `gfx` into the existing HUB75 back buffer. Allocate the shared decoded-image cache when porting the first image feature. Every image view can borrow it. Avoid adding another full-screen pixel copy to the frame loop.
+Clock, Weather and simple animations draw through `gfx` into the existing HUB75 back buffer. Weather, Spotify and Custom Image borrow the same decoded-image cache. Every image view can borrow it. Avoid adding another full-screen pixel copy to the frame loop.
 
 ### A. Choose what to cache
 
@@ -46,11 +27,12 @@ Clock and Weather text use direct drawing. For small fixed Weather icons, keep a
 
 ### B. Create one instance and lend it by reference
 
-In `main/views.cpp`, construct the cache before the views. The following wiring assumes the future image view classes accept a cache reference. Store only this reference in each class. Constructors should only bind dependencies. Defer file access until the UI task draws.
+In `main/views.cpp`, construct the cache before the views. The image view classes accept a cache reference. Store only this reference in each class. Constructors should only bind dependencies. Defer file access until the UI task draws.
 
 ```cpp
 namespace {
 ui::panel_cache images;
+smartframe::weather_view weather{images};
 smartframe::spotify_view spotify{images};
 smartframe::custom_image_view custom_image{images};
 }
@@ -81,15 +63,18 @@ if (ready)
 
 ```
 
-- [ ] Validate that the decoded image fills 64×64 pixels before marking it valid. Draw a fallback on failure and retry on new data or with a delay. Keep theme overlays out of cached source pixels.
-- [ ] For Custom Image, convert the temporary RGBA result to RGB and set mask bit `i % 8` in byte `i / 8` when alpha exceeds 128. Clear the mask before conversion. Free temporary decoder memory on every exit. Draw opaque pixels only. The RGB bulk draw function ignores the mask.
-- [ ] Exercise Spotify → Clock → Spotify. Clock leaves the cache alone, so the second Spotify draw reuses the same pixels. Exercise Spotify → Custom Image → Spotify. Spotify must decode again even if its own track state says decoded.
-- [ ] Finish outgoing animations before handing the cache to another image view. A crossfade requiring two simultaneous decoded sources exceeds this single-cache design.
-- [ ] Remove the original per-feature pixel caches when porting them. Verify one owner in the linker map. RGB uses 12,288 bytes and the mask uses 512 bytes, plus metadata. Compared with 28 KiB previously retained when both caches were populated, the pixel storage saves 15.5 KiB. Measure decoder peaks separately.
+The loader runs only on a cache miss. PNG loading packs transparency into one bit per pixel. Spotify draws overlays onto the panel, preserving the original pixels. Keep the outgoing image valid until its exit animation finishes.
+
+## On-device checks
+
+- [ ] Switch themes and verify GET after saving order, brightness and rotation.
+- [ ] Test Spotify pause, cover changes, exclusive interruption and carousel return.
+- [ ] Upload, replace and clear a PNG while Weather and Spotify cycle. Verify the next cache miss reloads the right file.
+- [ ] Measure stack headroom and the minimum free heap during TLS and PNG decoding.
 
 ## Scheduler storage and allocation
 
-Use the existing template in `private/scheduler.hpp`. Keep a registry for all views and an ordered sequence for enabled views. For 16 slots on the ESP32-S3, the current pointer and duration entries take 128 bytes. The rotation adds 16 bytes plus counters. Resolve names when handling commands. Draw directly through the current index.
+Use the existing template in `private/scheduler.hpp`. Keep a registry for all views and an ordered sequence for enabled views. For 16 slots on the ESP32-S3, the pointer, duration and availability entries take about 192 bytes. The rotation adds 16 bytes plus counters. Resolve names when handling commands. Draw directly through the current index.
 
 ```cpp
 std::array<entry, Capacity> entries{};

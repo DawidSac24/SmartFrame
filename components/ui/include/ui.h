@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "esp_err.h"
@@ -10,6 +11,30 @@
 extern "C"
 {
 #endif
+
+#define UI_MAX_VIEWS 16
+#define UI_MAX_THEMES 16
+
+    // Snapshot strings point to static view metadata.
+    struct ui_screen {
+        const char *id;
+        const char *theme;
+        uint32_t duration_ms;
+        int active; // -1 preserves the current setting on partial updates.
+        size_t theme_count;
+        const char *themes[UI_MAX_THEMES];
+    };
+
+    struct ui_settings {
+        int brightness;
+        int orientation;
+        int spotify_exclusive;
+        size_t count;
+        struct ui_screen screens[UI_MAX_VIEWS];
+    };
+
+    esp_err_t ui_snapshot(struct ui_settings *settings);
+    esp_err_t ui_apply(const struct ui_settings *settings);
 
     esp_err_t ui_init(uint32_t stack_size, UBaseType_t priority);
 

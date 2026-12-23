@@ -70,7 +70,7 @@ esp_err_t sp_manager_fetch_and_save_track(void)
 
     ESP_LOGD(TAG, "Currently playing: '%s' by '%s'", new_track.track_name, new_track.artist_name);
 
-    struct spotify_track_dto last_track;
+    struct spotify_track_dto last_track = {0};
     spotify_get_track_info(&last_track);
 
     if (strcmp(last_track.cover_url, new_track.cover_url) != 0 || last_track.cover_state == SP_COVER_FAILED)
@@ -84,6 +84,8 @@ esp_err_t sp_manager_fetch_and_save_track(void)
         if (dl_err == ESP_OK)
         {
             ESP_LOGD(TAG, "Album art saved to flash!");
+            static uint32_t version;
+            new_track.cover_version = ++version;
             new_track.cover_state = SP_COVER_NEW_FILE;
         }
         else
@@ -94,6 +96,7 @@ esp_err_t sp_manager_fetch_and_save_track(void)
     }
     else
     {
+        new_track.cover_version = last_track.cover_version;
         new_track.cover_state = last_track.cover_state;
     }
 

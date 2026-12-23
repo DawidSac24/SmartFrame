@@ -25,11 +25,39 @@ namespace ui
         void draw(std::uint32_t elapsed_ms);
         void next_view();
 
+        std::size_t size() const { return registered_count; }
+        std::size_t enabled_count() const { return active_count; }
+        view *preferred() const { return priority; }
+        bool set_priority(std::string_view name);
+        void clear_priority() { priority = nullptr; }
+        auto *lookup(std::string_view name)
+        {
+            auto id = find_registered_view(name);
+            return id ? &registry[*id] : nullptr;
+        }
+
+        // Report active views in carousel order, then disabled views.
+        const auto &ordered(std::size_t index) const
+        {
+            if (index < active_count)
+                return registry[rotation[index]];
+            index -= active_count;
+            for (std::size_t i = 0; i < registered_count; ++i) {
+                if (get_active_view_index(i))
+                    continue;
+                if (index == 0)
+                    return registry[i];
+                --index;
+            }
+            return registry[0];
+        }
+
     private:
         struct entry
         {
             view *item;
             std::uint32_t duration_ms;
+            bool ready = true;
         };
 
         std::array<entry, Capacity> registry{};
@@ -41,6 +69,9 @@ namespace ui
 
         std::uint32_t displayed_ms = 0;
         view *priority = nullptr;
+        view *visible = nullptr;
+        bool switching = false;
+        view *target() const;
 
         std::optional<view_id> find_registered_view(std::string_view name) const;
         std::optional<std::size_t> get_active_view_index(view_id id) const;

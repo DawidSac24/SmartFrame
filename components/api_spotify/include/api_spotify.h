@@ -29,7 +29,12 @@ struct spotify_track_dto
     char cover_url[128];
     bool is_playing;
     enum sp_cover_state_t cover_state;
+    uint32_t cover_version;
 };
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 esp_err_t spotify_init(uint32_t stack_size, UBaseType_t priority);
 esp_err_t spotify_clear();
@@ -39,3 +44,7 @@ esp_err_t spotify_get_track_info(struct spotify_track_dto *out_track);
 esp_err_t sp_state_set_track_info(const struct spotify_track_dto *track_info);
 
 esp_err_t spotify_send_auth_code(const char *auth_code);
+
+#ifdef __cplusplus
+}
+#endif

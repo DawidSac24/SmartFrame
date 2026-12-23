@@ -39,7 +39,7 @@ static void weather_task(void *pvParameters)
             {
                 ESP_LOGE(TAG, "Manager failed to fetch weather data: %s", esp_err_to_name(err));
             }
-            current_delay = POLL_INTERVAL_MS;
+            current_delay = err == ESP_OK ? POLL_INTERVAL_MS : pdMS_TO_TICKS(30000);
         }
     }
 }

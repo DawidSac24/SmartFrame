@@ -140,6 +140,9 @@ esp_err_t gfx_decode_jpeg(const char *filepath, uint8_t *out_rgb_buffer,
     return ESP_FAIL;
   }
 
+  if (out_img.width != 64 || out_img.height != 64)
+    return ESP_ERR_INVALID_SIZE;
+
   ESP_LOGI(TAG, "JPEG Decoded successfully! Size: %dx%d", out_img.width,
            out_img.height);
   return ESP_OK;

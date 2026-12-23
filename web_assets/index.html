@@ -303,7 +303,7 @@
     const screenDescriptions = {
         spotify: 'Displays currently played track',
         weather: 'Live temperature & conditions',
-        clock: 'Digital time, seconds & date',
+        clock: 'Analog clock with seconds',
         custom_img: 'Custom user uploaded image'
     };
 
@@ -351,17 +351,8 @@
 
             renderLists();
         } catch (e) {
-            console.warn("Could not load /api/screens, using mock defaults:", e);
-            // Default mock fallback if testing offline
-            activeScreens = [
-                { id: 'spotify', name: 'Spotify', desc: screenDescriptions.spotify, duration: 15, theme: 'spinning_disk', themes: ['default', 'square', 'disk', 'spinning_disk'] },
-                { id: 'weather', name: 'Weather', desc: screenDescriptions.weather, duration: 8, theme: 'default', themes: ['default'] },
-                { id: 'custom_img', name: 'Custom Image', desc: screenDescriptions.custom_img, duration: 10, theme: 'default', themes: ['default'] }
-            ];
-            libraryScreens = [
-                { id: 'clock', name: 'Clock', desc: screenDescriptions.clock, duration: 10, theme: 'default', themes: ['default'] }
-            ];
-            renderLists();
+            activeListEl.textContent = 'Could not load views. Reload the page to retry.';
+            document.querySelector('.fab-save').disabled = true;
         }
     }
 
@@ -414,7 +405,7 @@
                             <div class="spotify-controls" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.1); width: 100%; display: flex; flex-direction: column; gap: 10px;">
                                 <label style="display: flex; align-items: center; gap: 8px;">
                                     <input type="checkbox" onchange="updateSpotifyExclusive(this.checked)" ${spotifyExclusive ? 'checked' : ''}> 
-                                    Exclusive Mode (Only show when playing)
+                                    Exclusive mode (take over the display)
                                 </label>
                                 <div style="display: flex; gap: 10px;">
                                     <button onclick="window.location.href='/login'" style="flex: 1; background-color: var(--success-color); color: white; border: none; padding: 0.5rem; border-radius: 0.35rem; font-weight: 500; cursor: pointer;">Connect</button>
@@ -475,6 +466,7 @@
         canvas.height = 64;
 
         img.onload = async () => {
+            URL.revokeObjectURL(img.src);
             // 1. Find the shortest side to make a perfect square
             const size = Math.min(img.width, img.height);
             
@@ -485,30 +477,41 @@
             // 3. Crop the center and scale it cleanly to 64x64
             ctx.drawImage(img, startX, startY, size, size, 0, 0, 64, 64);
             
-            canvas.toBlob(async (blob) => {
-                if (mockContent) mockContent.innerHTML = "Uploading...";
-                try {
-                    const response = await fetch('/api/upload_image', {
-                        method: 'POST',
-                        body: blob,
-                        headers: { 'Content-Type': 'image/png' }
-                    });
-                    
-                    if (response.ok) {
-                        if (mockContent) mockContent.innerHTML = "<span style='color: var(--success-color);'>Success!</span>";
-                    } else {
-                        if (mockContent) mockContent.innerHTML = "<span style='color: var(--danger-color);'>Failed</span>";
-                    }
-                } catch (err) {
-                    if (mockContent) mockContent.innerHTML = "<span style='color: var(--danger-color);'>Error</span>";
-                }
-                
-                setTimeout(() => { 
-                    if (mockContent) mockContent.innerHTML = originalHTML; 
-                    fileInput.value = ""; 
-                }, 2000);
-                
-            }, 'image/png');
+            // SFR1: RGB888 followed by one opacity bit per pixel, least-significant bit first.
+            const pixels = ctx.getImageData(0, 0, 64, 64).data;
+            const count = 64 * 64;
+            const frame = new Uint8Array(4 + count * 3 + count / 8);
+            frame.set([83, 70, 82, 49]);
+            for (let i = 0; i < count; ++i) {
+                frame[4 + i * 3] = pixels[i * 4];
+                frame[5 + i * 3] = pixels[i * 4 + 1];
+                frame[6 + i * 3] = pixels[i * 4 + 2];
+                if (pixels[i * 4 + 3] > 128)
+                    frame[4 + count * 3 + (i >> 3)] |= 1 << (i & 7);
+            }
+
+            if (mockContent) mockContent.textContent = "Uploading...";
+            try {
+                const response = await fetch('/api/upload_image', {
+                    method: 'POST',
+                    body: frame,
+                    headers: { 'Content-Type': 'application/octet-stream' }
+                });
+                if (!response.ok) throw new Error(await response.text());
+                if (mockContent) mockContent.textContent = "Saved";
+            } catch (error) {
+                if (mockContent) mockContent.textContent = error.message;
+            } finally {
+                fileInput.value = "";
+                setTimeout(() => {
+                    if (mockContent) mockContent.innerHTML = originalHTML;
+                }, 2500);
+            }
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(img.src);
+            fileInput.value = "";
+            if (mockContent) mockContent.textContent = "Cannot read image";
         };
         img.src = URL.createObjectURL(file);
     }

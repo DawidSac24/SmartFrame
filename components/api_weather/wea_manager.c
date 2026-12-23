@@ -35,7 +35,7 @@ esp_err_t wea_manager_fetch_and_save_weather(float lat, float lon)
     }
 
     // --- ICON DOWNLOAD LOGIC ---
-    struct weather_dto last_weather;
+    struct weather_dto last_weather = {0};
     weather_get_info(&last_weather);
 
     if (strcmp(last_weather.icon, new_weather.icon) != 0 || last_weather.icon_state == WEA_ICON_FAILED)
@@ -60,6 +60,7 @@ esp_err_t wea_manager_fetch_and_save_weather(float lat, float lon)
     }
     else
     {
+        new_weather.icon_version = last_weather.icon_version;
         new_weather.icon_state = last_weather.icon_state;
     }
 

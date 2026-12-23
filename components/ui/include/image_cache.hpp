@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include "esp_timer.h"
 #include <cstddef>
 #include <cstdint>
 
@@ -26,10 +27,17 @@ namespace ui
             if (owner == &source && generation == version)
                 return true;
 
+            if (failed == &source && generation == version && esp_timer_get_time() < retry_us)
+                return false;
             owner = nullptr;
             opacity.fill(0xff);
-            if (!load(rgb, opacity))
+            if (!load(rgb, opacity)) {
+                failed = &source;
+                generation = version;
+                retry_us = esp_timer_get_time() + 5000000;
                 return false;
+            }
+            failed = nullptr;
 
             owner = &source;
             generation = version;
@@ -37,9 +45,14 @@ namespace ui
         }
 
     private:
+        const view *failed = nullptr;
+        std::int64_t retry_us = 0;
         const view *owner = nullptr;
         std::uint32_t generation = 0;
     };
 
     using panel_cache = image_cache<64, 64>;
+
+    bool load_png(panel_cache &cache, const char *path, unsigned size);
+    void draw_png(const panel_cache &cache, int x, int y, int size);
 }

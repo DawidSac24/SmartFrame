@@ -53,9 +53,8 @@ void sp_task(void *pvParameters)
     }
     else
     {
-      sp_manager_fetch_and_save_track();
-
-      current_delay = POLL_INTERVAL_MS;
+      esp_err_t err = sp_manager_fetch_and_save_track();
+      current_delay = err == ESP_OK ? POLL_INTERVAL_MS : pdMS_TO_TICKS(15000);
     }
   }
 }

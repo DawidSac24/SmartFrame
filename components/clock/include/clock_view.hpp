@@ -8,7 +8,8 @@ namespace smartframe
     {
     public:
         std::string_view name() const override { return "clock"; }
-        std::string_view active_theme() const override { return "round"; }
+        static constexpr std::string_view faces[] = {"round"};
+        clock_view() : view(faces) {}
         void draw(std::uint32_t elapsed_ms) override;
     };
 }

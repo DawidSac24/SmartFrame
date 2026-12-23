@@ -13,6 +13,7 @@ static void ui_task(void *)
         const auto elapsed_ms = static_cast<std::uint32_t>(now_ms - previous_ms);
         previous_ms = now_ms;
 
+        ui::process_controls();
         ui::view_scheduler.update(elapsed_ms);
         gfx_clear();
         ui::view_scheduler.draw(elapsed_ms);
@@ -27,6 +28,9 @@ esp_err_t ui_init(uint32_t stack_size, UBaseType_t priority)
     const auto err = gfx_init();
     if (err != ESP_OK)
         return err;
+
+    if (ui::start_controls() != ESP_OK)
+        return ESP_ERR_NO_MEM;
 
     if (xTaskCreatePinnedToCore(ui_task, "ui_task", stack_size, nullptr,
                                 priority, nullptr, 1) != pdPASS)
