@@ -143,6 +143,17 @@
             flex-wrap: wrap;
         }
 
+        .rain-settings {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) repeat(2, 4.5rem);
+            align-items: center;
+            gap: 0.6rem;
+            width: 100%;
+        }
+        .rain-settings input { width: 100%; box-sizing: border-box; }
+        .rain-settings small { grid-column: 1 / -1; color: var(--text-muted); }
+        .rain-settings input[type="color"] { grid-column: 2 / -1; cursor: pointer; }
+
         .setting-group {
             display: flex;
             align-items: center;
@@ -304,6 +315,7 @@
         spotify: 'Displays currently played track',
         weather: 'Live temperature & conditions',
         clock: 'Analog clock with seconds',
+        rain: 'Animated rain with fading trails',
         custom_img: 'Custom user uploaded image'
     };
 
@@ -338,6 +350,7 @@
                     desc: screenDescriptions[s.id] || 'Custom Screen',
                     duration: s.duration || 10,
                     theme: s.theme || 'default',
+                    options: s.options,
                     themes: s.themes || ['default'],
                     active: s.active
                 };
@@ -354,6 +367,34 @@
             activeListEl.textContent = 'Could not load views. Reload the page to retry.';
             document.querySelector('.fab-save').disabled = true;
         }
+    }
+
+    const rainRanges = [
+        ['angle', 'Angle (°)', -60, 60],
+        ['drops', 'Droplets', 1, 32],
+        ['length', 'Length (px)', 1, 64],
+        ['speed', 'Speed (px/s)', 1, 255]
+    ];
+
+    function rainControls(index, options) {
+        const rows = rainRanges.map(([key, label, min, max]) => {
+            const inputs = ['min', 'max'].map(bound => {
+                const field = bound + '_' + key;
+                return `<input type="number" aria-label="${label} ${bound}" required
+                    min="${min}" max="${max}" value="${options[field] ?? ''}"
+                    oninput="activeScreens[${index}].options.${field} = this.value === '' ? null : this.valueAsNumber">`;
+            });
+            return `<span>${label}</span>${inputs.join('')}`;
+        });
+        return `<div class="rain-settings">
+            <strong>Rain</strong><span>Min</span><span>Max</span>
+            ${rows.join('')}
+            <label for="rain-color">Color</label>
+            <input id="rain-color" type="color" value="#${options.color.toString(16).padStart(6, '0')}"
+                oninput="activeScreens[${index}].options.color = parseInt(this.value.slice(1), 16)">
+            <small>Each appearance picks one angle. Use equal values for a fixed angle.
+            Negative angles lean left, positive angles lean right. Zero is vertical.</small>
+        </div>`;
     }
 
     function renderLists() {
@@ -401,6 +442,7 @@
                         
                         ${isCustom ? `<button class="danger" onclick="clearCustomImage()" style="margin-left: auto;">Clear Image</button>` : ''}
                         
+                        ${screen.id === 'rain' && screen.options ? rainControls(index, screen.options) : ''}
                         ${isSpotify ? `
                             <div class="spotify-controls" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.1); width: 100%; display: flex; flex-direction: column; gap: 10px;">
                                 <label style="display: flex; align-items: center; gap: 8px;">
@@ -583,6 +625,16 @@
     }
 
     async function syncToDevice() {
+        const rain = [...activeScreens, ...libraryScreens].find(s => s.id === 'rain');
+        if (rain?.options) {
+            for (const [key, label, min, max] of rainRanges) {
+                const lo = rain.options['min_' + key], hi = rain.options['max_' + key];
+                if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo < min || hi > max || lo > hi) {
+                    alert(`Rain — ${label} requires whole numbers from ${min} to ${max}, with Min ≤ Max.`);
+                    return;
+                }
+            }
+        }
         const btn = document.querySelector('.fab-save');
         btn.innerHTML = 'Saving...';
         btn.disabled = true;
@@ -596,13 +648,15 @@
                     id: s.id,
                     active: true,
                     duration: s.duration,
-                    theme: s.theme
+                    theme: s.theme,
+                    options: s.options
                 })),
                 ...libraryScreens.map(s => ({
                     id: s.id,
                     active: false,
                     duration: s.duration,
-                    theme: s.theme
+                    theme: s.theme,
+                    options: s.options
                 }))
             ]
         };

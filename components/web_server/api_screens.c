@@ -16,6 +16,7 @@ static esp_err_t screens_get_handler(httpd_req_t *req)
         !cJSON_AddNumberToObject(root, "orientation", settings.orientation))
         goto failed;
 
+    size_t offset = 0;
     for (size_t i = 0; i < settings.count; i++) {
         const struct ui_screen *s = &settings.screens[i];
         cJSON *item = cJSON_CreateObject();
@@ -25,6 +26,16 @@ static esp_err_t screens_get_handler(httpd_req_t *req)
             !cJSON_AddNumberToObject(item, "duration", s->duration_ms / 1000) ||
             !cJSON_AddStringToObject(item, "theme", s->theme))
             goto failed;
+        if (s->option_count) {
+            cJSON *options = cJSON_AddObjectToObject(item, "options");
+            if (!options)
+                goto failed;
+            for (size_t j = 0; j < s->option_count; ++j) {
+                const struct ui_option *option = &settings.options[offset++];
+                if (!cJSON_AddNumberToObject(options, option->key, option->value))
+                    goto failed;
+            }
+        }
         cJSON *themes = cJSON_AddArrayToObject(item, "themes");
         if (!themes)
             goto failed;
@@ -72,6 +83,7 @@ static esp_err_t apply_settings(cJSON *root)
     if (exclusive)
         settings.spotify_exclusive = cJSON_IsTrue(exclusive);
 
+    size_t offset = 0;
     cJSON *item;
     cJSON_ArrayForEach(item, screens)
     {
@@ -85,6 +97,16 @@ static esp_err_t apply_settings(cJSON *root)
             return ESP_ERR_INVALID_ARG;
 
         struct ui_screen *s = &settings.screens[settings.count++];
+        cJSON *options = cJSON_GetObjectItem(item, "options");
+        if (options && !cJSON_IsObject(options))
+            return ESP_ERR_INVALID_ARG;
+        cJSON *option;
+        cJSON_ArrayForEach(option, options) {
+            if (offset >= UI_MAX_OPTIONS || !integer_in_range(option, INT32_MIN, INT32_MAX))
+                return ESP_ERR_INVALID_ARG;
+            settings.options[offset++] = (struct ui_option){option->string, option->valueint};
+            ++s->option_count;
+        }
         s->id = id->valuestring;
         s->active = active ? cJSON_IsTrue(active) : -1;
         s->theme = theme ? theme->valuestring : NULL;

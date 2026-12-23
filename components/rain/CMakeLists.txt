@@ -1,9 +1,9 @@
-idf_component_register(SRCS "clock_view.cpp"
-                            "themes/digital.cpp"
-                            "themes/analog.cpp"
-                            "themes/round.cpp"
-                            "themes/square.cpp"
-                       INCLUDE_DIRS "include"
-                       PRIV_INCLUDE_DIRS "private"
-                       REQUIRES ui
-                       PRIV_REQUIRES gfx)
+idf_component_register(
+     SRCS
+          "simulation/rain_simulation.cpp"
+          "view/rain_view.cpp"
+          "view/themes/classic.cpp"
+     INCLUDE_DIRS "include"
+     PRIV_INCLUDE_DIRS "view" "simulation"
+     REQUIRES ui math2d
+     PRIV_REQUIRES gfx esp_hw_support)

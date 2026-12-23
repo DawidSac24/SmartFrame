@@ -41,6 +41,7 @@ esp_err_t apply(const ui_settings &settings)
         return ESP_ERR_INVALID_ARG;
 
     // Validate the entire batch before touching the live rotation.
+    size_t offset = 0;
     bool reorder = settings.count == view_scheduler.size();
     for (size_t i = 0; i < settings.count; ++i) {
         const auto &s = settings.screens[i];
@@ -49,6 +50,11 @@ esp_err_t apply(const ui_settings &settings)
         auto *slot = view_scheduler.lookup(s.id);
         if (!slot)
             return ESP_ERR_NOT_FOUND;
+        if (s.option_count > UI_MAX_OPTIONS - offset)
+            return ESP_ERR_INVALID_ARG;
+        if (s.option_count && !slot->item->configure({settings.options + offset, s.option_count}, false))
+            return ESP_ERR_INVALID_ARG;
+        offset += s.option_count;
         auto choices = slot->item->themes();
         if (s.theme && std::find(choices.begin(), choices.end(), s.theme) == choices.end())
             return ESP_ERR_INVALID_ARG;
@@ -58,6 +64,7 @@ esp_err_t apply(const ui_settings &settings)
         reorder &= s.active != -1;
     }
 
+    offset = 0;
     if (reorder)
         for (size_t i = 0; i < settings.count; ++i)
             view_scheduler.disable_view(settings.screens[i].id);
@@ -65,6 +72,10 @@ esp_err_t apply(const ui_settings &settings)
     for (size_t i = 0; i < settings.count; ++i) {
         const auto &s = settings.screens[i];
         auto *slot = view_scheduler.lookup(s.id);
+        if (s.option_count) {
+            slot->item->configure({settings.options + offset, s.option_count}, true);
+            offset += s.option_count;
+        }
         if (s.duration_ms)
             slot->duration_ms = s.duration_ms;
         if (s.theme)
@@ -120,6 +131,7 @@ esp_err_t ui_snapshot(ui_settings *out)
         out->orientation = gfx_get_rotation();
         auto *preferred = view_scheduler.preferred();
         out->spotify_exclusive = preferred && preferred->name() == "spotify";
+        size_t offset = 0;
         out->count = view_scheduler.size();
         for (size_t i = 0; i < out->count; ++i) {
             const auto &slot = view_scheduler.ordered(i);
@@ -128,6 +140,10 @@ esp_err_t ui_snapshot(ui_settings *out)
             s.duration_ms = slot.duration_ms;
             s.active = i < view_scheduler.enabled_count();
             s.theme = slot.item->active_theme().data();
+            s.option_count = slot.item->options({out->options + offset, UI_MAX_OPTIONS - offset});
+            if (s.option_count > UI_MAX_OPTIONS - offset)
+                return ESP_ERR_NO_MEM;
+            offset += s.option_count;
             s.theme_count = 0;
             for (auto theme : slot.item->themes())
                 s.themes[s.theme_count++] = theme.data();
@@ -163,6 +179,19 @@ esp_err_t ui_disable_view(const char *name)
     if (!name)
         return ESP_ERR_INVALID_ARG;
     return submit([=] { return view_scheduler.disable_view(name) ? ESP_OK : ESP_ERR_NOT_FOUND; });
+}
+
+esp_err_t ui_set_option(const char *name, const char *key, int32_t value)
+{
+    if (!name || !key)
+        return ESP_ERR_INVALID_ARG;
+    return submit([=] {
+        auto *slot = view_scheduler.lookup(name);
+        if (!slot)
+            return ESP_ERR_NOT_FOUND;
+        const ui_option change{key, value};
+        return slot->item->configure({&change, 1}, true) ? ESP_OK : ESP_ERR_INVALID_ARG;
+    });
 }
 
 esp_err_t ui_set_theme(const char *name, const char *theme)

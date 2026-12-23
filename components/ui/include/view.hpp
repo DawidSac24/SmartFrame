@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui_option.h"
 #include <algorithm>
 #include <cstdint>
 #include <span>
@@ -15,6 +16,13 @@ public:
     virtual void enter() {}
     virtual void leave() {}
     virtual bool exiting() const { return false; }
+
+    // Return the required count and write only when the output fits.
+    virtual std::size_t options(std::span<ui_option>) const { return 0; }
+    virtual bool configure(std::span<const ui_option> changes, bool commit)
+    {
+        return changes.empty();
+    }
 
     auto themes() const { return choices; }
     auto active_theme() const { return choices[selected]; }

@@ -1,5 +1,6 @@
 #include "esp_console.h"
 #include "ui.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +23,17 @@ static int cmd_ui(int argc, char **argv)
             if (!*end && seconds >= 1 && seconds <= 300)
                 return ui_set_duration(name, seconds * 1000);
         }
+        if (!strcmp(name, "rain")) {
+            bool color = !strcmp(key, "color");
+            if (color && (strlen(value) != 6 || strspn(value, "0123456789abcdefABCDEF") != 6))
+                return ESP_ERR_INVALID_ARG;
+            char *end;
+            errno = 0;
+            long number = strtol(value, &end, color ? 16 : 10);
+            if (errno || end == value || *end || number < -60 || number > 0xffffff)
+                return ESP_ERR_INVALID_ARG;
+            return ui_set_option(name, key, number);
+        }
         if (!strcmp(name, "spotify") && !strcmp(key, "exclusive")) {
             if (!strcmp(value, "on") || !strcmp(value, "1"))
                 return ui_set_priority(name);
@@ -30,7 +42,8 @@ static int cmd_ui(int argc, char **argv)
         }
     }
     puts("ui next | add/remove <id> | set <id> theme <name> | set <id> duration <seconds> | set "
-         "spotify exclusive on/off");
+         "spotify exclusive on/off | set rain min_angle|max_angle|min_drops|max_drops|"
+         "min_length|max_length|min_speed|max_speed <integer> | set rain color RRGGBB");
     return ESP_ERR_INVALID_ARG;
 }
 
