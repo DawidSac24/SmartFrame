@@ -8,7 +8,7 @@
 
 namespace {
 ui::panel_cache images;
-smartframe::clock_view clock_face;
+smartframe::clock::view clock_face;
 smartframe::weather_view weather{images};
 smartframe::spotify_view spotify{images};
 smartframe::custom_image_view custom_image{images};

@@ -17,25 +17,31 @@ public:
     virtual bool exiting() const { return false; }
 
     auto themes() const { return choices; }
-    auto active_theme() const { return selected; }
+    auto active_theme() const { return choices[selected]; }
 
     bool set_theme(std::string_view name)
     {
         auto it = std::find(choices.begin(), choices.end(), name);
         if (it == choices.end())
             return false;
-        selected = *it;
+        const auto index = static_cast<std::size_t>(it - choices.begin());
+        if (index != selected) {
+            selected = index;
+            theme_changed();
+        }
         return true;
     }
 
 protected:
+    virtual void theme_changed() {}
     explicit view(std::span<const std::string_view> names = defaults)
-        : choices(names), selected(names.front()) {}
+        : choices(names) {}
+    std::size_t theme_index() const { return selected; }
     ~view() = default;
 
 private:
     static constexpr std::string_view defaults[] = {"default"};
     std::span<const std::string_view> choices;
-    std::string_view selected;
+    std::size_t selected = 0;
 };
 }

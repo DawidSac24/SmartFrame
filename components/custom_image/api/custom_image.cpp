@@ -1,6 +1,5 @@
 #include "custom_image.h"
-#include "custom_image_view.hpp"
-#include "gfx.h"
+#include "custom_image_cache.hpp"
 #include "esp_log.h"
 #include <atomic>
 #include <cerrno>
@@ -40,12 +39,9 @@ static bool read_image(ui::panel_cache &cache)
     return complete;
 }
 
-void smartframe::custom_image_view::draw(std::uint32_t)
+bool smartframe::custom_image::ensure_cached(const ui::view &owner, ui::panel_cache &cache)
 {
-    if (cache.ensure(*this, generation.load(), [this](auto &, auto &) {
-            return read_image(cache);
-        }))
-        ui::draw_png(cache, 0, 0, 64);
-    else
-        gfx_draw_text(10, 28, 150, 150, 150, "No Image", FONT_5x8);
+    return cache.ensure(owner, generation.load(), [&cache](auto &, auto &) {
+        return read_image(cache);
+    });
 }

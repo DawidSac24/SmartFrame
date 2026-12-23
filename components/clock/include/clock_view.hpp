@@ -2,14 +2,18 @@
 
 #include "view.hpp"
 
-namespace smartframe
+namespace smartframe::clock
 {
-    class clock_view final : public ui::view
+    class view final : public ui::view
     {
     public:
+        view();
         std::string_view name() const override { return "clock"; }
-        static constexpr std::string_view faces[] = {"round"};
-        clock_view() : view(faces) {}
+        void enter() override;
+        void leave() override;
         void draw(std::uint32_t elapsed_ms) override;
+
+    private:
+        void theme_changed() override;
     };
 }
